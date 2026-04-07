@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dodge the Blocks</title>
+  <style>
+    :root {
+      --bg: #020617;
+      --panel: rgba(15, 23, 42, 0.78);
+      --grid: rgba(148, 163, 184, 0.09);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #22d3ee;
+      --danger: #fb7185;
+      --danger-2: #f97316;
+      --glow: rgba(34, 211, 238, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: Arial, Helvetica, sans-serif;
+      background:
+        radial-gradient(circle at top, rgba(34, 211, 238, 0.12), transparent 28%),
+        radial-gradient(circle at bottom, rgba(249, 115, 22, 0.1), transparent 24%),
+        linear-gradient(180deg, #020617 0%, #0f172a 100%);
+      color: var(--text);
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+    }
+
+    .game-shell {
+      position: relative;
+      width: min(92vw, 960px);
+      height: min(92vh, 720px);
+      min-height: 420px;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 24px;
+      overflow: hidden;
+      background: var(--panel);
+      box-shadow:
+        0 24px 80px rgba(2, 6, 23, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(10px);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .hud {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18px 20px;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+    }
+
+    .brand,
+    .score-panel {
+      padding: 10px 14px;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.55);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+
+    .brand-title {
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .brand-name {
+      font-size: clamp(20px, 2.6vw, 28px);
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .score-panel {
+      text-align: right;
+      min-width: 150px;
+    }
+
+    .score-label {
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .score-value {
+      font-size: clamp(28px, 3vw, 38px);
+      font-weight: 700;
+      color: white;
+      text-shadow: 0 0 16px rgba(255, 255, 255, 0.12);
+    }
+
+    .bottom-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 12px;
+    }
+
+    .controls,
+    .high-score {
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.5);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .controls strong,
+    .high-score strong {
+      color: var(--text);
+    }
+
+    .overlay {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .overlay-card {
+      max-width: 420px;
+      padding: 24px 28px;
+      border-radius: 24px;
+      background: rgba(2, 6, 23, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: 0 24px 70px rgba(2, 6, 23, 0.5);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 180ms ease, transform 180ms ease;
+    }
+
+    .overlay.show .overlay-card {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .overlay-kicker {
+      font-size: 12px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    .overlay-title {
+      font-size: clamp(34px, 6vw, 52px);
+      line-height: 0.95;
+      font-weight: 800;
+      margin: 0 0 12px;
+    }
+
+    .overlay-text {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+
+    .overlay-text strong {
+      color: white;
+    }
+
+    @media (max-width: 640px) {
+      .game-shell {
+        width: 100vw;
+        height: 100vh;
+        border-radius: 0;
+        min-height: 100vh;
+      }
+
+      .top-bar,
+      .bottom-bar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .score-panel {
+        text-align: left;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <canvas id="gameCanvas" aria-label="Dodge the Blocks game"></canvas>
+
+    <div class="hud">
+      <div class="top-bar">
+        <div class="brand">
+          <div class="brand-title">Arcade Survival</div>
+          <div class="brand-name">Dodge the Blocks</div>
+        </div>
+        <div class="score-panel">
+          <div class="score-label">Score</div>
+          <div class="score-value" id="scoreValue">0</div>
+        </div>
+      </div>
+
+      <div class="bottom-bar">
+        <div class="controls"><strong>Move:</strong> Arrow Keys or A / D</div>
+        <div class="high-score"><strong>Best:</strong> <span id="highScoreValue">0</span></div>
+      </div>
+    </div>
+
+    <div class="overlay show" id="overlay">
+      <div class="overlay-card">
+        <div class="overlay-kicker" id="overlayKicker">Ready</div>
+        <h1 class="overlay-title" id="overlayTitle">Press Any Key</h1>
+        <p class="overlay-text" id="overlayText">Dodge the falling blocks and survive as long as you can.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const overlay = document.getElementById("overlay");
+    const overlayKicker = document.getElementById("overlayKicker");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlayText = document.getElementById("overlayText");
+    const scoreValue = document.getElementById("scoreValue");
+    const highScoreValue = document.getElementById("highScoreValue");
+
+    const GAME = {
+      width: 900,
+      height: 600,
+      playerSize: 26,
+      playerSpeed: 460,
+      startBlockSpeed: 180,
+      maxBlockSpeed: 520,
+      speedRamp: 5.4,
+      startSpawnInterval: 0.72,
+      minSpawnInterval: 0.18,
+      spawnRamp: 0.018,
+      maxBlocks: 90,
+      particleCount: 18,
+      highScoreKey: "dodge-the-blocks-high-score"
+    };
+
+    const keys = {
+      left: false,
+      right: false
+    };
+
+    let state = "start";
+    let animationId = 0;
+    let lastTime = 0;
+    let elapsedTime = 0;
+    let spawnTimer = 0;
+    let flashTimer = 0;
+    let score = 0;
+    let highScore = Number(localStorage.getItem(GAME.highScoreKey) || 0);
+
+    let player = {};
+    let blocks = [];
+    let particles = [];
+
+    function resizeCanvas() {
+      const shell = canvas.parentElement;
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(shell.clientWidth * ratio);
+      canvas.height = Math.floor(shell.clientHeight * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      GAME.width = shell.clientWidth;
+      GAME.height = shell.clientHeight;
+
+      if (player.size) {
+        player.y = GAME.height - player.size - 24;
+        player.x = Math.min(Math.max(player.x, 0), GAME.width - player.size);
+      }
+    }
+
+    function resetGame() {
+      score = 0;
+      elapsedTime = 0;
+      spawnTimer = 0;
+      flashTimer = 0;
+      blocks = [];
+      particles = [];
+
+      player = {
+        size: GAME.playerSize,
+        x: GAME.width / 2 - GAME.playerSize / 2,
+        y: GAME.height - GAME.playerSize - 24,
+        velocityX: 0
+      };
+
+      updateScore();
+    }
+
+    function startGame() {
+      resetGame();
+      state = "running";
+      hideOverlay();
+    }
+
+    function gameOver() {
+      state = "gameover";
+      flashTimer = 0.32;
+
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem(GAME.highScoreKey, String(highScore));
+        updateHighScore();
+      }
+
+      showOverlay("Game Over", "You Crashed", "Final Score: <strong>" + score + "</strong><br />Press <strong>R</strong> to restart.");
+    }
+
+    function updateScore() {
+      scoreValue.textContent = String(score);
+    }
+
+    function updateHighScore() {
+      highScoreValue.textContent = String(highScore);
+    }
+
+    function showOverlay(kicker, title, text) {
+      overlayKicker.textContent = kicker;
+      overlayTitle.textContent = title;
+      overlayText.innerHTML = text;
+      overlay.classList.add("show");
+    }
+
+    function hideOverlay() {
+      overlay.classList.remove("show");
+    }
+
+    function spawnBlock() {
+      if (blocks.length >= GAME.maxBlocks) {
+        blocks.shift();
+      }
+
+      const survivalFactor = Math.min(elapsedTime / 30, 1);
+      const size = random(18, 56 + survivalFactor * 18);
+      const width = Math.random() < 0.28 ? size * random(0.8, 1.6) : size;
+      const speed = Math.min(GAME.startBlockSpeed + elapsedTime * GAME.speedRamp, GAME.maxBlockSpeed);
+
+      blocks.push({
+        x: random(0, Math.max(0, GAME.width - width)),
+        y: -size - 10,
+        width,
+        height: size,
+        speed,
+        hue: random(10, 24),
+        spin: random(-0.9, 0.9),
+        angle: random(-0.2, 0.2)
+      });
+    }
+
+    function createImpactParticles() {
+      particles = [];
+      for (let i = 0; i < GAME.particleCount; i++) {
+        const angle = (Math.PI * 2 * i) / GAME.particleCount + random(-0.25, 0.25);
+        const speed = random(90, 260);
+        particles.push({
+          x: player.x + player.size / 2,
+          y: player.y + player.size / 2,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: random(3, 7),
+          life: random(0.35, 0.8)
+        });
+      }
+    }
+
+    function detectCollision(a, b) {
+      return (
+        a.x < b.x + b.width &&
+        a.x + a.size > b.x &&
+        a.y < b.y + b.height &&
+        a.y + a.size > b.y
+      );
+    }
+
+    function update(delta) {
+      if (state === "running") {
+        elapsedTime += delta;
+        score = Math.floor(elapsedTime * 10);
+        updateScore();
+
+        const moveDirection = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+        player.velocityX = moveDirection * GAME.playerSpeed;
+        player.x += player.velocityX * delta;
+        player.x = Math.max(0, Math.min(GAME.width - player.size, player.x));
+
+        const spawnInterval = Math.max(
+          GAME.minSpawnInterval,
+          GAME.startSpawnInterval - elapsedTime * GAME.spawnRamp
+        );
+
+        spawnTimer += delta;
+        while (spawnTimer >= spawnInterval) {
+          spawnTimer -= spawnInterval;
+          spawnBlock();
+        }
+
+        for (let i = blocks.length - 1; i >= 0; i--) {
+          const block = blocks[i];
+          block.y += block.speed * delta;
+          block.angle += block.spin * delta;
+
+          if (detectCollision(player, block)) {
+            createImpactParticles();
+            gameOver();
+            break;
+          }
+
+          if (block.y > GAME.height + block.height + 20) {
+            blocks.splice(i, 1);
+          }
+        }
+      }
+
+      if (flashTimer > 0) {
+        flashTimer = Math.max(0, flashTimer - delta);
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const particle = particles[i];
+        particle.x += particle.vx * delta;
+        particle.y += particle.vy * delta;
+        particle.vx *= 0.985;
+        particle.vy *= 0.985;
+        particle.life -= delta;
+
+        if (particle.life <= 0) {
+          particles.splice(i, 1);
+        }
+      }
+    }
+
+    function drawBackground() {
+      const intensity = Math.min(elapsedTime / 40, 1);
+
+      ctx.clearRect(0, 0, GAME.width, GAME.height);
+
+      const bgGradient = ctx.createLinearGradient(0, 0, 0, GAME.height);
+      bgGradient.addColorStop(0, "rgba(15, 23, 42, 0.92)");
+      bgGradient.addColorStop(1, "rgba(2, 6, 23, 0.98)");
+      ctx.fillStyle = bgGradient;
+      ctx.fillRect(0, 0, GAME.width, GAME.height);
+
+      ctx.save();
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+      ctx.lineWidth = 1;
+      const gridSize = Math.max(28, Math.floor(GAME.width / 24));
+      for (let x = 0; x <= GAME.width; x += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(x + 0.5, 0);
+        ctx.lineTo(x + 0.5, GAME.height);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= GAME.height; y += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(0, y + 0.5);
+        ctx.lineTo(GAME.width, y + 0.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      const glow = ctx.createRadialGradient(
+        GAME.width / 2,
+        GAME.height,
+        60,
+        GAME.width / 2,
+        GAME.height,
+        GAME.width * 0.7
+      );
+      glow.addColorStop(0, "rgba(34, 211, 238, " + (0.05 + intensity * 0.08) + ")");
+      glow.addColorStop(1, "rgba(34, 211, 238, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, GAME.width, GAME.height);
+
+      if (flashTimer > 0) {
+        ctx.fillStyle = "rgba(251, 113, 133, " + flashTimer * 0.65 + ")";
+        ctx.fillRect(0, 0, GAME.width, GAME.height);
+      }
+    }
+
+    function drawPlayer() {
+      ctx.save();
+      ctx.shadowColor = "rgba(34, 211, 238, 0.65)";
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = "#22d3ee";
+      ctx.fillRect(player.x, player.y, player.size, player.size);
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
+      ctx.fillRect(player.x + 4, player.y + 4, player.size * 0.34, player.size * 0.34);
+      ctx.restore();
+    }
+
+    function drawBlocks() {
+      for (const block of blocks) {
+        ctx.save();
+        ctx.translate(block.x + block.width / 2, block.y + block.height / 2);
+        ctx.rotate(block.angle);
+        ctx.shadowColor = "rgba(249, 115, 22, 0.35)";
+        ctx.shadowBlur = 14;
+        const gradient = ctx.createLinearGradient(
+          -block.width / 2,
+          -block.height / 2,
+          block.width / 2,
+          block.height / 2
+        );
+        gradient.addColorStop(0, "hsl(" + block.hue + " 95% 65%)");
+        gradient.addColorStop(1, "hsl(" + (block.hue + 12) + " 90% 55%)");
+        ctx.fillStyle = gradient;
+        ctx.fillRect(-block.width / 2, -block.height / 2, block.width, block.height);
+
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
+        ctx.strokeRect(-block.width / 2, -block.height / 2, block.width, block.height);
+        ctx.restore();
+      }
+    }
+
+    function drawParticles() {
+      for (const particle of particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, particle.life * 1.5);
+        ctx.fillStyle = "#f8fafc";
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function draw() {
+      drawBackground();
+      drawBlocks();
+      drawPlayer();
+      drawParticles();
+    }
+
+    function loop(timestamp) {
+      if (!lastTime) {
+        lastTime = timestamp;
+      }
+
+      const delta = Math.min((timestamp - lastTime) / 1000, 0.032);
+      lastTime = timestamp;
+
+      update(delta);
+      draw();
+
+      animationId = requestAnimationFrame(loop);
+    }
+
+    function random(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    function onKeyDown(event) {
+      const key = event.key.toLowerCase();
+
+      if (key === "arrowleft" || key === "a") {
+        keys.left = true;
+      }
+      if (key === "arrowright" || key === "d") {
+        keys.right = true;
+      }
+
+      if (state === "start" && !["tab", "shift", "control", "alt", "meta"].includes(key)) {
+        startGame();
+      } else if (state === "gameover" && key === "r") {
+        startGame();
+      }
+    }
+
+    function onKeyUp(event) {
+      const key = event.key.toLowerCase();
+      if (key === "arrowleft" || key === "a") {
+        keys.left = false;
+      }
+      if (key === "arrowright" || key === "d") {
+        keys.right = false;
+      }
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+
+    resizeCanvas();
+    resetGame();
+    updateHighScore();
+    showOverlay("Ready", "Press Any Key", "Dodge the falling blocks and survive as long as you can.");
+    animationId = requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
